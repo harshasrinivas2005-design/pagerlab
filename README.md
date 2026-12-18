@@ -41,7 +41,7 @@ If binary downloads are blocked, the persistent mode works with an existing Mong
 2. **Respond.** Select a fix, review it, optionally cite a completed check and explain why. A failed fix costs time and leaves the investigation open.
 3. **Review.** After recovery, see the cause, a prevention step, the time target, whether the first fix worked and whether the successful fix cited the designated check. Download the timeline as Markdown.
 4. **Compare.** Choose **Try the paired case**. After both runs are resolved, **Compare both cases** shows the error rates by version and the two decisions.
-5. **Author.** Use **New drill** to build a two-check, two-fix scenario or load the editable example. The library also includes an image upload outage. Refresh to resume a saved run or use **Run history**.
+5. **Author.** Use **New drill** to build a two-check, two-fix scenario or load the editable example. The library also includes an image upload outage and Product Search Outage. Refresh to resume a saved run or use **Run history**.
 
 <details>
 <summary>Reveal the two checkout solutions and the arithmetic</summary>
@@ -66,7 +66,7 @@ The equal traffic split makes the simple mean correct here. With different traff
 | React 19 and Vite | [Simulator](client/src/Simulator.jsx), [authoring](client/src/Author.jsx), [case comparison](client/src/CompareCases.jsx) and [HTTP client](client/src/api.js). The charts use SVG and CSS. |
 | Node.js and Express 5 | [Routes](server/app.js) identify a browser workspace, validate JSON with [Zod](server/validation.js) and return structured errors. |
 | Simulation engine | [Pure transitions](server/engine.js) validate an action against the saved run, add its cost and reveal only permitted evidence. The server owns timing and outcomes. |
-| MongoDB | The [native driver](server/store.js) stores custom drills and runs. Each run embeds the drill at the time it started and a bounded array of actions. The three initial scenarios live in [drills.js](server/drills.js). |
+| MongoDB | The [native driver](server/store.js) stores custom drills and runs. Each run embeds the drill at the time it started and a bounded array of actions. The four built-in scenarios live in [drills.js](server/drills.js). |
 
 **Why embed the scenario?** A run stays reproducible when the source drill changes. Actions are bounded to four checks and four fixes, each usable once. Embedding the steps makes one atomic document update enough. The cost is duplicating a small scenario per run.
 
@@ -123,12 +123,11 @@ The browser test also accepts `CHROMIUM_PATH` for an installed Chromium executab
 
 OpenAI Codex assisted with the initial design, implementation, automated checks and documentation. The project runs without a model or AI provider at runtime.
 
-**Code0 activity log — pending hands-on work in VS Code.** The rows below are proposed exercises. They do not represent completed Code0 use.
+### Code0 activity log
 
-| Activity | How Code0 helped | What I independently verified | Outcome and evidence |
-| --- | --- | --- | --- |
-| Trace one check from React to MongoDB | Pending | Pending | Pending |
-| Build and test a retail search drill | Pending | Pending | Pending |
-| Review the concurrent update path | Pending | Pending | Pending |
-| Extend API validation coverage | Pending | Pending | Pending |
+I used [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) in VS Code with Codex as the provider.
 
+1. **Trace a checkout investigation.** Code0 traced a check from React through Express to MongoDB. In my Case A timeline, the database check advanced the clock from 00:30 to 01:15, matching its 45-second cost. The reporting job holding 92 connections is simulated. MongoDB stores the run.
+2. **Validate evidence.** Code0 added an [API test](tests/http.test.js) for citing a check the player skipped. I ran npm test and all 11 tests passed. The API returned HTTP 422 and never called the save method.
+3. **Add Product Search Outage.** Code0 added the [drill](server/drills.js) and two [engine tests](tests/engine.test.js). I found it in the drill library and reran npm test. All 13 tests passed. Only bypassing recommendations restored search.
+4. **Test concurrent updates.** Code0 added a [test](tests/mongo.test.js) for two different actions at the same revision. I ran npm run test:mongo and found that a shared workspace broke the history test. With help from Codex, I isolated the new test in a separate workspace. All five subtests then passed. One action succeeded, the other returned HTTP 409, and only the winning action consumed time.
