@@ -21,6 +21,18 @@ test('the HTTP boundary distinguishes common client errors', async (t) => {
   );
   assert.equal((await api('/runs/invalid-id')).status, 422);
 });
+test('a run cannot cite database evidence before inspecting it', async (t) => {
+  const savedRuns = [];
+  const server = await listen({ create: async (run) => savedRuns.push(run) });
+  t.after(server.close);
+  const response = await server.client()('/runs', {
+    drillId: 'checkout-a',
+    step: { kind: 'fix', index: 1, citation: 1 },
+  });
+  assert.equal(response.status, 422);
+  assert.deepEqual(response.body, { error: 'You can only cite a check you have run.' });
+  assert.equal(savedRuns.length, 0);
+});
 test('database health errors return a safe response', async (t) => {
   const server = await listen({
     ping: async () => {
