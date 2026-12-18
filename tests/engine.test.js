@@ -67,6 +67,48 @@ test('every built-in drill can be solved on time with the designated clue', () =
     );
   }
 });
+test('the product search outage exposes three timed checks and recovery actions without leaking answers', () => {
+  const search = drills.find((drill) => drill.id === 'product-search');
+  assert.ok(search);
+  assert.equal(search.checks.length, 3);
+  assert.equal(search.fixes.length, 3);
+  assert.equal(search.keyCheck, 2);
+  assert.equal(search.correctFix, 2);
+
+  const preview = present(open(search));
+  assert.equal(preview.drill.checks.length, 3);
+  assert.equal(preview.drill.fixes.length, 3);
+  assert.equal(JSON.stringify(preview).includes(search.cause), false);
+  assert.equal(JSON.stringify(preview).includes(search.prevention), false);
+  assert.equal(JSON.stringify(preview).includes(search.checks[2].result), false);
+
+  const inspected = applyStep(open(search), check(2));
+  assert.equal(inspected.steps[0].result, search.checks[2].result);
+  assert.equal(inspected.elapsed, search.checks[2].seconds);
+});
+test('only bypassing recommendations restores search and reveals cause and prevention', () => {
+  const search = drills.find((drill) => drill.id === 'product-search');
+  for (const index of [0, 1]) {
+    const outcome = applyStep(open(search), fix(index));
+    assert.equal(outcome.resolved, false);
+    assert.match(outcome.steps[0].result, /still|continues/i);
+    assert.equal(present(outcome).debrief, undefined);
+  }
+
+  const fixed = applyStep(applyStep(open(search), check(2)), fix(2, 2));
+  assert.equal(fixed.resolved, true);
+  assert.equal(fixed.elapsed, 105);
+  assert.match(fixed.steps[1].result, /returns product matches/i);
+  assert.deepEqual(present(fixed).debrief, {
+    cause: search.cause,
+    prevention: search.prevention,
+    keyCheck: 2,
+    comparison: undefined,
+    withinTarget: true,
+    firstTry: true,
+    citedKey: true,
+  });
+});
 test('schema blocks forged time, extra fields, impossible targets and duplicate check labels', () => {
   const { id, tag, twin, comparison, ...valid } = a;
   assert.equal(drillSchema.safeParse(valid).success, true);

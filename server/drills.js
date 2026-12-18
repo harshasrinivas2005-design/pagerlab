@@ -139,4 +139,58 @@ export const drills = [
         'Alert at 80% of each tenant’s quota and agree on an escalation plan with the storage owner.',
     }),
   },
+  {
+    id: 'product-search',
+    tag: 'Search',
+    ...drillSchema.parse({
+      title: 'Product search times out',
+      service: 'product-search',
+      severity: 'SEV 2',
+      brief:
+        'Product searches are timing out after a recommendation service change. Product pages and checkout still work. Restore search.',
+      change: 'Recommendation service timeout increased',
+      rate: 24.0,
+      target: 150,
+      checks: [
+        {
+          label: 'Check search service health',
+          seconds: 30,
+          result: 'Search nodes are healthy and query latency is normal, but end-to-end search requests are timing out.',
+        },
+        {
+          label: 'Inspect the indexing queue',
+          seconds: 40,
+          result: 'The indexing queue is caught up and product documents are present. Search requests stall after matching results.',
+        },
+        {
+          label: 'Trace recommendation calls',
+          seconds: 45,
+          result: 'Search waits synchronously for recommendations. The recommendation service takes 8 seconds, beyond the 2-second search deadline.',
+        },
+      ],
+      fixes: [
+        {
+          label: 'Scale search nodes',
+          seconds: 75,
+          result: 'Search nodes have more capacity, but requests still wait on the slow recommendation service and time out.',
+        },
+        {
+          label: 'Increase the request timeout',
+          seconds: 90,
+          result: 'Requests wait longer, but the slow optional dependency continues to hold up search and ties up workers.',
+        },
+        {
+          label: 'Bypass recommendations',
+          seconds: 60,
+          result: 'Search returns product matches within its deadline. Recommendations are omitted while the dependency recovers.',
+        },
+      ],
+      keyCheck: 2,
+      correctFix: 2,
+      cause:
+        'Product search synchronously waited on an optional recommendation service that exceeded the search deadline, causing otherwise healthy searches to time out.',
+      prevention:
+        'Set a strict timeout and circuit breaker for recommendations, keep search independent of optional enrichment, and alert on search latency and dependency timeouts.',
+    }),
+  },
 ];
