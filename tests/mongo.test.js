@@ -61,6 +61,39 @@ test('Express routes with an isolated MongoDB process', async (t) => {
     },
   );
   await t.test(
+    'different writes at the same revision save and charge only the winner',
+    async () => {
+      const raceClient = server.client();
+      const isolated = await raceClient('/runs', { drillId: 'checkout-a', step });
+      assert.equal(isolated.status, 201);
+      const isolatedPath = '/runs/' + isolated.body.id;
+      const actions = [
+        { kind: 'check', index: 1 },
+        { kind: 'check', index: 2 },
+      ];
+      const replies = await Promise.all(
+        actions.map((action) =>
+          raceClient(isolatedPath + '/steps', { revision: 1, step: action }),
+        ),
+      );
+      assert.deepEqual(replies.map((reply) => reply.status).sort(), [200, 409]);
+
+      const winner = replies.find((reply) => reply.status === 200);
+      const winningAction = winner.body.steps.at(-1);
+      assert.ok(
+        actions.some(
+          (action) => action.kind === winningAction.kind && action.index === winningAction.index,
+        ),
+      );
+
+      const saved = (await raceClient(isolatedPath)).body;
+      assert.equal(saved.steps.length, 2);
+      assert.deepEqual(saved.steps.at(-1), winningAction);
+      assert.equal(saved.elapsed, isolated.body.elapsed + winningAction.seconds);
+      assert.equal(saved.revision, isolated.body.revision + 1);
+    },
+  );
+  await t.test(
     'completed runs are locked and only summaries appear in workspace history',
     async () => {
       const finish = await one(path + '/steps', {
